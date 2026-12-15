@@ -29,7 +29,12 @@ describe("fenrir-ts/ui public API", () => {
       "modalScope",
       "moveFocus",
       "paginate",
+      "panel",
+      "scrollInfo",
+      "scrollTo",
+      "scrollView",
       "syncUi",
+      "turnWheel",
       "ui",
     ]);
     expect("ui" in core).toBe(false);
@@ -81,6 +86,74 @@ describe("fenrir-ts/ui public API", () => {
     expect(activated).toEqual([{ id: "buy-shield", via: "pointer" }, { id: "buy-potion", via: "key" }]);
     expect(game.resources.get(UiFocus)).toEqual({ id: "buy-potion", visible: true });
     expect(inspect(game).resources["fenrir.UiControls"]).toMatchObject({ modal: "Shop", controls: [{ id: "buy-potion", focused: true }, { id: "buy-shield" }] });
+    await game.stop();
+  });
+
+  it("drags, wheels and keys a scroll view through createTestGame and TestInput, with a panel over its foot (#118)", async () => {
+    const { createTestGame, defineAction, inspect, NullLogger } = core;
+    const { ControlActivated, UiFocus, control, panel, scrollInfo, scrollTo, scrollView, turnWheel, ui } = kit;
+    type ScrollInfo = import("@/ui").ScrollInfo;
+    const End = defineAction("publicApi.end", ["End"]);
+
+    const root = new Container();
+    const game = await createTestGame({ seed: 1, logger: new NullLogger(), plugins: [ui({ root, reducedMotion: true })] });
+    const activated: string[] = [];
+    game.on(ControlActivated, ({ id }) => void activated.push(id));
+    const told: ScrollInfo[] = [];
+
+    const list = root.addChild(new Container());
+    for (let i = 0; i < 20; i++) {
+      const row = list.addChild(new Graphics().rect(0, 0, 200, 40).fill(0));
+      row.y = i * 50;
+      control(row, { id: `row-${i}`, label: `Row ${i + 1} of 20` });
+    }
+    expect(scrollView(list, { id: "rows", label: "Rows", window: { x: 0, y: 0, width: 200, height: 200 }, start: 100, onScroll: (_ctx, scroll) => void told.push(scroll) })).toBe(list);
+    const bar = root.addChild(new Graphics().rect(0, 160, 200, 40).fill(0));
+    expect(panel(bar)).toBe(bar);
+    await game.start();
+    game.step();
+    expect(scrollInfo(game, "rows")).toEqual({ id: "rows", offset: 100, max: 790 });
+    expectTypeOf(scrollInfo(game, "rows")).toEqualTypeOf<ScrollInfo | undefined>();
+
+    // A drag from the list scrolls it and activates nothing.
+    game.input.pointerDown(100, 120);
+    game.step();
+    game.input.pointerMove(100, 20);
+    game.step();
+    game.input.pointerUp();
+    game.step();
+    expect(scrollInfo(game, "rows")!.offset).toBe(192);
+    // A drag from the bar over its foot does not.
+    game.input.pointerDown(100, 180);
+    game.step();
+    game.input.pointerMove(100, 20);
+    game.step();
+    game.input.pointerUp();
+    game.step();
+    expect(scrollInfo(game, "rows")!.offset).toBe(192);
+    expect(activated).toEqual([]);
+
+    // A tap activates the row under it; the wheel and End scroll.
+    game.input.pointerDown(100, 20); // row 4 is drawn from 8 to 48
+    game.input.pointerUp();
+    game.step(1 / 60, 2);
+    expect(activated).toEqual(["row-4"]);
+    game.input.pointerMove(100, 20);
+    expect(turnWheel(game, 58)).toBe(true);
+    game.step();
+    expect(scrollInfo(game, "rows")!.offset).toBe(250);
+    game.input.press(End);
+    game.input.release(End);
+    game.step(1 / 60, 2);
+    expect(scrollInfo(game, "rows")!.offset).toBe(790);
+
+    // Focus scrolls its control into the window, and scrollTo moves it from a system or a test.
+    game.resources.get(UiFocus).id = "row-0";
+    game.step();
+    expect(scrollInfo(game, "rows")!.offset).toBe(0);
+    expect(scrollTo(game, "rows", 300)).toBe(true);
+    expect(told.at(-1)).toEqual({ id: "rows", offset: 300, max: 790 });
+    expect(inspect(game).resources["fenrir.UiControls"]).toMatchObject({ scrollViews: [{ id: "rows", offset: 300, max: 790 }] });
     await game.stop();
   });
 });

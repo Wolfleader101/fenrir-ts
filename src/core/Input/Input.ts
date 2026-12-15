@@ -485,7 +485,8 @@ export class InputImpl implements TestInput {
     this.latchPointer(cancelled);
   }
 
-  private latchPointer(cancelled: boolean): void {
+  /** Internal. Where the pointer is now, between frames, in logical units: inside a DOM event, where that event put it. */
+  public pointNow(): ViewportPoint {
     let { x, y } = this.latchedPointer;
     if (this.point) {
       const viewport = this.pointIsLogical ? undefined : peekResource(this.resources, Viewport);
@@ -493,6 +494,11 @@ export class InputImpl implements TestInput {
       const logical = viewport ? screenToLogical(viewport, this.point) : this.point;
       if (logical) ({ x, y } = logical);
     }
+    return { x, y };
+  }
+
+  private latchPointer(cancelled: boolean): void {
+    const { x, y } = this.pointNow();
     const down = this.held_.has("pointer.primary");
     const inside = this.over;
     const old = this.latchedPointer;

@@ -8,9 +8,9 @@ Peer packages: `pixi.js`. Import from `fenrir-ts/ui` only, never from `dist/` or
 
 ## Contents
 
-- Functions: [`activateControl`](#activatecontrol), [`control`](#control), [`listControls`](#listcontrols), [`modalScope`](#modalscope), [`moveFocus`](#movefocus), [`paginate`](#paginate), [`syncUi`](#syncui), [`ui`](#ui)
+- Functions: [`activateControl`](#activatecontrol), [`control`](#control), [`listControls`](#listcontrols), [`modalScope`](#modalscope), [`moveFocus`](#movefocus), [`paginate`](#paginate), [`panel`](#panel), [`scrollInfo`](#scrollinfo), [`scrollTo`](#scrollto), [`scrollView`](#scrollview), [`syncUi`](#syncui), [`turnWheel`](#turnwheel), [`ui`](#ui)
 - Constants: [`ControlActivated`](#controlactivated), [`UiFocus`](#uifocus)
-- Types: [`Activation`](#activation), [`ControlBounds`](#controlbounds), [`ControlInfo`](#controlinfo), [`ControlOptions`](#controloptions), [`FocusRingDrawer`](#focusringdrawer), [`HitArea`](#hitarea), [`ModalScopeOptions`](#modalscopeoptions), [`UiCtx`](#uictx), [`UiKeys`](#uikeys), [`UiOptions`](#uioptions)
+- Types: [`Activation`](#activation), [`ControlBounds`](#controlbounds), [`ControlInfo`](#controlinfo), [`ControlOptions`](#controloptions), [`FocusRingDrawer`](#focusringdrawer), [`HitArea`](#hitarea), [`ModalScopeOptions`](#modalscopeoptions), [`PanelOptions`](#paneloptions), [`ScrollInfo`](#scrollinfo), [`ScrollViewOptions`](#scrollviewoptions), [`UiCtx`](#uictx), [`UiKeys`](#uikeys), [`UiOptions`](#uioptions)
 - [Added to core types when imported](#added-to-core-types-when-imported)
 
 ## Functions
@@ -77,6 +77,49 @@ function paginate<T>(rows: readonly T[], capacity: number, page: number): {
 The page of `rows` that holds `capacity` rows per page. `page` is clamped into range, so a
 list that shrank shows its last page; an empty list has one empty page.
 
+### panel
+
+```ts
+function panel<T extends Container>(node: T, options?: PanelOptions): T;
+```
+
+Makes `node`, drawn over other things, take the pointer: a press or the wheel on it does not
+reach the controls and scroll views drawn below it, and the press is kept from the game.
+Controls inside it, or drawn after it, still work. For a bar pinned over a list, or any
+overlay that is not modal. Returns `node`.
+
+### scrollInfo
+
+```ts
+function scrollInfo(game: UiCtx, id: string): ScrollInfo | undefined;
+```
+
+Where the live scroll view `id` is: `{ id, offset, max }`, with the content measured now, so
+right after drawing it. `undefined` when no such view is live. Takes `game` or a system's `ctx`.
+
+### scrollTo
+
+```ts
+function scrollTo(game: UiCtx, id: string, offset: number): boolean;
+```
+
+Scrolls the live scroll view `id` to `offset`, clamped into range, with no animation, and
+stops its momentum. Returns false when no such view is live. Takes `game` or a system's `ctx`.
+
+### scrollView
+
+```ts
+function scrollView<T extends Container>(content: T, options: ScrollViewOptions): T;
+```
+
+Makes `content`, a container of rows the game drew, scroll up and down inside `window`: the
+kit clips it to the window with a mask it adds beside it, sets its `y`, and moves it with a
+drag (with momentum, stopping at each end), the wheel and the keys. Controls inside still
+activate on a tap; a press that moves past `dragThreshold` scrolls instead. The offset is
+kept under `id`, so clearing and redrawing the content, or replacing the container, does not
+move the list. Calling it again replaces the options. A view inside another is ignored.
+Returns `content`.
+
 ### syncUi
 
 ```ts
@@ -87,6 +130,17 @@ Brings the ring, the cursor and the canvas's `aria-label` and `aria-description`
 now. The kit does this after `Update` each frame (`fenrir.ui.postUpdate`) and before the game's
 `PostInit` systems (`fenrir.ui.postInit`); call it after drawing controls in a later system and
 before rendering, such as in a `PostInit` system that renders the first frame. While the game runs.
+
+### turnWheel
+
+```ts
+function turnWheel(game: UiCtx, y: number): boolean;
+```
+
+Turns the mouse wheel by `y` CSS pixels (positive scrolls down) where the pointer is, as a
+`wheel` event on the canvas does: for a test game, which has no canvas. The scroll view under
+the pointer moves in the next frame. Returns whether one was there, which is when the kit
+keeps the page from scrolling.
 
 ### ui
 
@@ -245,6 +299,61 @@ Members:
 - `onClose`: Called on Escape (the `close` keys) while this scope is on top. The game closes it: hide or destroy the node.
 - `focus`: The id of a control in this scope that takes focus each time the scope comes on top. The ring shows if it showed before. Without it, focus from another scope is cleared.
 
+### PanelOptions
+
+```ts
+interface PanelOptions {
+    readonly hitArea?: HitArea;
+}
+```
+
+What `panel(node, options)` takes.
+
+Members:
+
+- `hitArea`: Overrides the area that takes the pointer, in the node's own units. Defaults to the node's local bounds.
+
+### ScrollInfo
+
+```ts
+interface ScrollInfo {
+    readonly id: string;
+    readonly offset: number;
+    readonly max: number;
+}
+```
+
+Where a scroll view is: how far it has scrolled and how far it can.
+
+Members:
+
+- `offset`: How far the content has moved up, in the units of the content's parent: 0 at the top, `max` at the bottom.
+- `max`: The largest offset: the content's height less the window's, or 0 when the content fits.
+
+### ScrollViewOptions
+
+```ts
+interface ScrollViewOptions {
+    readonly id: string;
+    readonly label: string;
+    readonly window: ControlBounds;
+    readonly contentHeight?: number;
+    readonly start?: number;
+    readonly onScroll?: (ctx: SystemCtx, scroll: ScrollInfo) => void;
+}
+```
+
+What `scrollView(content, options)` takes. `id`, `label` and `window` are required.
+
+Members:
+
+- `id`: Names the view: its offset is kept under this id across redraws. Unique among live controls and views.
+- `label`: What the list is, for people: read as `Focused: <label>` while the view has focus, which it takes only while it holds no controls.
+- `window`: The box the content shows through, in the units of the content's parent. The kit clips the content to it and sets the content's `y`.
+- `contentHeight`: The content's height in its own units. Defaults to the lowest bottom edge among its children. Give it when the game draws only the rows near the window.
+- `start`: The offset a view opens at: used when no view with this id was live in the frame before. Clamped into range. Default 0.
+- `onScroll`: Called when the view first becomes live and each time its offset or `max` changes: draw a thumb, or mark the rows to redraw. Runs inside the kit's systems or the call that moved it.
+
 ### UiCtx
 
 ```ts
@@ -264,6 +373,12 @@ interface UiKeys {
     readonly previous?: readonly InputBinding[];
     readonly activate?: readonly InputBinding[];
     readonly close?: readonly InputBinding[];
+    readonly scrollUp?: readonly InputBinding[];
+    readonly scrollDown?: readonly InputBinding[];
+    readonly pageUp?: readonly InputBinding[];
+    readonly pageDown?: readonly InputBinding[];
+    readonly home?: readonly InputBinding[];
+    readonly end?: readonly InputBinding[];
 }
 ```
 
@@ -276,6 +391,12 @@ Members:
 - `previous`: Previous control, as `arrows` says. Default `["ArrowUp", "ArrowLeft"]`.
 - `activate`: Activates the focused control. Default `["Enter", "NumpadEnter", "Space"]`. Left to the game while nothing is focused.
 - `close`: Calls the top modal scope's `onClose`. Default `["Escape"]`. Left to the game while no scope is open.
+- `scrollUp`: Scrolls the focused scroll view up a step, while it holds no controls. Default `["ArrowUp"]`. Acts before `previous`.
+- `scrollDown`: Scrolls the focused scroll view down a step, while it holds no controls. Default `["ArrowDown"]`. Acts before `next`.
+- `pageUp`: Scrolls the view focus is in up by most of its window. Default `["PageUp"]`. Left to the game while focus is in no view.
+- `pageDown`: Scrolls the view focus is in down by most of its window. Default `["PageDown"]`.
+- `home`: Scrolls the view focus is in to its top. Default `["Home"]`.
+- `end`: Scrolls the view focus is in to its bottom. Default `["End"]`.
 
 ### UiOptions
 
@@ -289,6 +410,8 @@ interface UiOptions {
     readonly tapFocus?: "focus" | "clear";
     readonly blurFocus?: "keep" | "clear";
     readonly focusRing?: FocusRingDrawer | false;
+    readonly dragThreshold?: number;
+    readonly reducedMotion?: boolean | ((ctx: SystemCtx) => boolean);
     readonly summary?: string | ((ctx: SystemCtx) => string | null | undefined);
     readonly hint?: string;
     readonly actions?: readonly ActionType[];
@@ -307,6 +430,8 @@ Members:
 - `tapFocus`: What a pointer press does to focus. `"focus"` (the default): a press on a control focuses it with no ring, and a press elsewhere keeps focus. `"clear"`: every press clears focus, so Enter after a tap is the game's again.
 - `blurFocus`: What the canvas losing keyboard focus does to focus. `"keep"` (the default): focus stays and the ring is hidden, so returning to the canvas resumes on the same control. `"clear"`: focus is cleared in every frame that starts with the canvas blurred, so it starts again from none.
 - `focusRing`: Replaces the default ring, or `false` for none.
+- `dragThreshold`: How far, in logical units, a press on a scroll view moves up or down before it is a drag, which scrolls and activates nothing. A press that moves less is a tap. Default 8.
+- `reducedMotion`: No momentum: a dragged scroll view stops where the pointer leaves it. A function is called at each release. Defaults to the player's `prefers-reduced-motion` setting, read at each release, and to false where there is no `matchMedia`, as in a test game.
 - `summary`: The canvas's `aria-label` while no modal scope is open. A function is called each frame and may return nothing to leave the canvas's own label. Without it the canvas keeps its own.
 - `hint`: The canvas's `aria-description` while controls exist and none has focus.
 - `actions`: The game's own actions, read in the kit's ordered pass: each press goes to `onAction` in the order it was typed among the kit's keys and pointer presses, so a key that opens a sheet and an Escape after it in the same frame act in that order. Needs `onAction`.
