@@ -94,7 +94,7 @@ The package has one entry point per area. Core never loads a renderer, so a 2D g
 | `fenrir-ts/3d` | Three.js renderer, camera, skybox, animation, model loading, `bootstrapEngine`, and the window-level keyboard and mouse input it registers (`createDomInputSystems`, `InputState`, `InputEvent`) |
 | `fenrir-ts/physics` | Jolt physics system, components, and body presets (`dynamicBox`, `staticBox`, ...) |
 | `fenrir-ts/audio` | The `audio()` plugin, `defineSound`, `playSound`, `stopSound` |
-| `fenrir-ts/ui` | UI controls on Pixi nodes: the `ui()` plugin, `control`, `modalScope`, `UiFocus`, `ControlActivated`, `paginate`, `activateControl`, `listControls` |
+| `fenrir-ts/ui` | UI controls on Pixi nodes: the `ui()` plugin, `control`, `modalScope`, `UiFocus`, `ControlActivated`, `paginate`, `scrollView`, `panel`, `scrollTo`, `scrollInfo`, `turnWheel`, `activateControl`, `listControls` |
 
 Importing `fenrir-ts/2d` adds the `texture2d` asset kind and its default loader, and patches no class. Its texture calls are functions that take a `ctx` or the game, as `getAsset` does: `requestTexture2D(game, "hero", "/sprites/hero.png")`. Give an entity a 2D component with `with(PixiNode, { node, layer })` or `with(Renderable2D, circle2D(16))`. `fenrir-ts/physics` patches no class either. The frozen `fenrir-ts/3d` entry still adds its own methods to `EntityBuilder` when imported.
 

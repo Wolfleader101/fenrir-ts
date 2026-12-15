@@ -4,6 +4,24 @@ Fenrir TS is at 0.x: breaking changes are allowed, and each one is listed here w
 
 ## Unreleased
 
+### Added: scroll views and panels in `fenrir-ts/ui` (#118)
+
+- `scrollView(content, { id, label, window, contentHeight?, start?, onScroll? })` makes a container of rows the game drew scroll up and down inside a window. The kit clips the content with a mask, moves it, and handles a drag with momentum that stops at each end, the wheel, Page Up, Page Down, Home, End and the arrows, and scrolls a control that takes focus into the window. A control inside still activates on a tap; a press that moves past `ui({ dragThreshold })` (default 8 units) scrolls and activates nothing, and nothing inside a view activates on the press. Controls outside the window are not hit.
+- The offset is kept under the view's id, so clearing and redrawing the rows does not move the list. `start` opens it at an offset, `scrollTo(game, id, offset)` moves it, `scrollInfo(game, id)` reads `{ id, offset, max }`, and `onScroll` is called when either changes, for a thumb the game draws. In a test game `turnWheel(game, y)` stands in for the wheel.
+- `panel(node, { hitArea? })` makes a node drawn over other things take the pointer: a press or the wheel on it does not reach the controls and scroll views below, so a bar pinned over a list does not scroll it. This is also the way to block taps under an overlay that is not modal.
+- No momentum under `prefers-reduced-motion`, or with `ui({ reducedMotion })`.
+- `ui({ keys })` takes `scrollUp`, `scrollDown`, `pageUp`, `pageDown`, `home` and `end`. `inspect(game)` shows `fenrir.UiControls` with a `scrollViews` list.
+- Not tried on a real phone yet: drag and momentum are tested headless and with jsdom's events. Vertical only; no nested views, scrollbar, key repeat or row recycling.
+- `references/ui.md` has a new "Scroll views and panels" section, with when to use `scrollView` and when `paginate`.
+
+- Cost: the kit is about 3.5 kB larger minified (1.5 kB gzipped) in a game that uses it, whether or not it has a scroll view. A game that does not import `fenrir-ts/ui` pays nothing.
+
+Behaviour to know about in a game that already uses the kit:
+
+- A pointer press is now hit-tested where it went down, not where the pointer had got to by the next frame. A tap is unchanged; a press that slid onto a control within one frame no longer presses it.
+- The kit adds one `wheel` listener to the canvas. It calls `preventDefault()` only while the pointer is over a scroll view, so a page scrolls under the game as before.
+- `inspect(game)` shows `fenrir.UiControls` with one more key, `scrollViews`.
+
 ## 0.3.2
 
 Fixed-step games: `Tick` readers no longer miss events after frames that run no tick, `createGame` and `createTestGame` take `fixedDelta` and `maxTicksPerFrame`, and `time.tickFraction` with `tickValue()` draws `Tick` state smoothly between ticks. No breaking change; a `Tick` reader that missed events sent outside `Tick` now receives them.

@@ -3,7 +3,7 @@ import { Application, Container, Graphics } from "pixi.js";
 import { Schedule, createGame, type Game } from "@/index";
 import { Viewport, logicalToScreen, pixi2d } from "@/2d";
 import { NullLogger } from "@/core/NullLogger";
-import { ControlActivated, UiFocus, control, listControls, modalScope, syncUi, ui, type UiOptions } from "@/ui";
+import { ControlActivated, UiFocus, control, listControls, modalScope, scrollInfo, scrollView, syncUi, ui, type UiOptions } from "@/ui";
 
 // createGame + pixi2d({ design }) on a stubbed window, with the engine's real canvas listeners:
 // what a browser game does, without a GPU. jsdom has no layout, PointerEvent or safe-area insets.
@@ -283,5 +283,73 @@ describe("ui with pixi2d", () => {
     it("fails to install for a layer pixi2d does not have, naming the ones it has", async () => {
       await expect(start({ layers: ["hud"] })).rejects.toThrow(/unknown layer "hud"\. Declared layers: "world", "overlay"/);
     });
+  });
+});
+
+describe("scrollView with pixi2d", () => {
+  /** A list of twenty 40-unit rows in a window at design (20, 100), 200 by 200. */
+  function list(parent: Container): Container {
+    const content = parent.addChild(new Container({ x: 20 }));
+    for (let i = 0; i < 20; i++) content.addChild(new Graphics().rect(0, 0, 200, 40).fill(0)).y = i * 40;
+    return scrollView(content, { id: "list", label: "Rows", window: { x: 20, y: 100, width: 200, height: 200 } });
+  }
+
+  it("drags in design units under a scaled, letterboxed viewport, and stops where the pointer leaves it under prefers-reduced-motion", async () => {
+    const { game, overlay, canvas } = await start();
+    const content = list(overlay);
+    game.step();
+    const viewport = game.resources.get(Viewport);
+    const at = (y: number) => logicalToScreen(viewport, { x: 100, y });
+
+    pointer(canvas, "pointerdown", at(250).x, at(250).y, 1);
+    game.step();
+    pointer(canvas, "pointermove", at(150).x, at(150).y, 1);
+    game.step();
+    expect(scrollInfo(game, "list")!.offset).toBeCloseTo(92);
+    pointer(canvas, "pointerup", at(150).x, at(150).y, 0);
+    game.step(1 / 60, 5);
+    // The stubbed matchMedia matches every query, prefers-reduced-motion included: no momentum.
+    expect(scrollInfo(game, "list")!.offset).toBe(92);
+    expect(content.y).toBe(8);
+    expect(content.mask).toBeTruthy();
+  });
+
+  it("scrolls with the wheel by the distance on screen and keeps the page still only over the view", async () => {
+    const { game, overlay, canvas } = await start();
+    list(overlay);
+    game.step();
+    const viewport = game.resources.get(Viewport);
+    const wheel = (x: number, y: number, deltaY: number): boolean => {
+      const at = logicalToScreen(viewport, { x, y });
+      pointer(canvas, "pointermove", at.x, at.y, 0);
+      game.step();
+      const event = new WheelEvent("wheel", { deltaY, bubbles: true, cancelable: true });
+      canvas.dispatchEvent(event);
+      game.step();
+      return event.defaultPrevented;
+    };
+
+    expect(wheel(100, 200, 60)).toBe(true);
+    // 60 CSS pixels are 52 design units at this scale.
+    expect(scrollInfo(game, "list")!.offset).toBeCloseTo(60 / viewport.scale);
+    expect(wheel(300, 200, 60)).toBe(false);
+    expect(scrollInfo(game, "list")!.offset).toBeCloseTo(60 / viewport.scale);
+  });
+
+  it("keeps Page Down on the canvas while focus is in a view, and leaves it to the page otherwise", async () => {
+    const { game, overlay, canvas } = await start();
+    list(overlay);
+    game.step();
+    canvas.focus();
+    expect(key(canvas, "PageDown").defaultPrevented).toBe(false);
+    game.step();
+    expect(scrollInfo(game, "list")!.offset).toBe(0);
+
+    game.resources.get(UiFocus).id = "list";
+    game.step();
+    expect(key(canvas, "PageDown").defaultPrevented).toBe(true);
+    game.step();
+    expect(scrollInfo(game, "list")!.offset).toBe(180);
+    expect(canvas.getAttribute("aria-description")).toBe("Focused: Rows");
   });
 });

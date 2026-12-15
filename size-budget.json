@@ -5,7 +5,7 @@
     "3d.js": 60000,
     "physics.js": 25000,
     "audio.js": 24000,
-    "ui.js": 15000
+    "ui.js": 23000
   },
   "consumers": {
     "game-2d": {
@@ -13,7 +13,7 @@
       "gzip": 17500
     },
     "core-only": {
-      "minified": 39500,
+      "minified": 39600,
       "gzip": 12400
     },
     "game-2d-motion": {
@@ -37,8 +37,8 @@
       "gzip": 19400
     },
     "game-2d-ui": {
-      "minified": 62700,
-      "gzip": 20700
+      "minified": 67400,
+      "gzip": 22600
     }
   },
   "package": {

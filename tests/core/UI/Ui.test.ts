@@ -423,7 +423,7 @@ describe("test helpers and inspection", () => {
     game.step();
     const snapshot = inspect(game);
     expect(snapshot.schedule.preUpdate).toContain("fenrir.ui.preUpdate");
-    expect(snapshot.resources["fenrir.UiControls"]).toEqual({ modal: null, controls: listControls(game) });
+    expect(snapshot.resources["fenrir.UiControls"]).toEqual({ modal: null, controls: listControls(game), scrollViews: [] });
     expect(snapshot.resources["fenrir.UiFocus"]).toEqual({ id: null, visible: false });
   });
 
@@ -448,7 +448,7 @@ describe("test helpers and inspection", () => {
     expect(ring?.destroyed).toBe(true);
     expect(root.children.map((child) => child.label)).not.toContain("fenrir.ui.focusRing");
     expect(game.resources.get(UiFocus).id).toBeNull();
-    expect(inspect(game).resources["fenrir.UiControls"]).toEqual({ modal: null, controls: [] });
+    expect(inspect(game).resources["fenrir.UiControls"]).toEqual({ modal: null, controls: [], scrollViews: [] });
     expect(() => activateControl(game, "a")).toThrow(/not running/);
 
     await game.start();

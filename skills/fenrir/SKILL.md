@@ -40,8 +40,8 @@ This guide is for code that **uses** the engine. Everything here comes from the 
 | `fenrir.ui.postInit` | PostInit | writes the focus ring and aria for controls drawn at Init | a PostInit system that draws controls calls `syncUi(ctx)` |
 | `fenrir.viewport.preUpdate` | PreUpdate | applies a resize before anything reads `Viewport` | |
 | `fenrir.motion.preUpdate` | PreUpdate | advances timers and tweens by `time.delta` | a pause that must hold this frame: `{ before: "fenrir.motion.preUpdate" }` |
-| `fenrir.ui.preUpdate` | PreUpdate | hit-tests controls, handles Tab/arrows/Enter/Escape, **consumes** what it used | gameplay that must see a press first: `{ before: "fenrir.ui.preUpdate" }` |
-| `fenrir.ui.postUpdate` | PostUpdate | focus ring, cursor, aria | |
+| `fenrir.ui.preUpdate` | PreUpdate | hit-tests controls, handles Tab/arrows/Enter/Escape, drags and scrolls scroll views, **consumes** what it used | gameplay that must see a press first: `{ before: "fenrir.ui.preUpdate" }` |
+| `fenrir.ui.postUpdate` | PostUpdate | focus ring, cursor, aria, scroll view masks and clamping | |
 | `fenrir.audio.postUpdate`, `fenrir.storage.postUpdate` | PostUpdate | applies volumes; saves `persistResource` fields | |
 | `fenrir.pixi.postUpdate` | PostUpdate | writes `Transform2D`/`Display2D` to nodes, then **renders** | change visuals in `Update`; a `PostUpdate` system's changes show next frame unless `{ before: "fenrir.pixi.postUpdate" }` |
 | `fenrir.pixi.exit`, `fenrir.storage.exit` | Exit | unmounts and destroys nodes; final save | |
@@ -408,6 +408,7 @@ console.log(activateControl(game, "myGame.buy"), listControls(game)[0]!.bounds);
 - `control(node, { id, label, onActivate?, disabled?, hitArea? })` on a node you drew makes it a button: tap (press and release over it), Tab/arrows to focus, Enter/Space to activate. `modalScope(sheet, { label, onClose })` blocks **taps and focus** outside the sheet and maps Escape to `onClose` (consumed). It does not block the game's own key actions: gate gameplay on your own pause state with `runIf`.
 - **Gameplay keys and the kit.** Once a tap or Tab focuses a control, the kit takes the arrows (and Enter/Space) and consumes them, so a game that plays with arrows or Space loses them. Turn the kit's arrows off with `ui({ pixi, keys: { next: [], previous: [] } })`, use `tapFocus: "clear"` so a tap leaves nothing focused, or bind gameplay to other keys. There is no registry: a control is live while its node is visible under `root`; destroy or hide the node and it is gone. Redraw freely; focus is kept by `id`.
 - `fenrir.ui.preUpdate` consumes taps that hit a control (and every tap while a scope is open) before your `PreUpdate`/`Update` systems. A gameplay system that must see such a press first: `{ before: "fenrir.ui.preUpdate" }`; a control that should also let gameplay see its press: `passThrough: true`.
+- A list longer than its window: `scrollView(content, { id, label, window })` on the container of rows clips it and makes it drag, wheel and key-scroll, with taps on rows still activating; `panel(node)` makes a bar drawn over it take the pointer. The offset is kept by id across redraws. `paginate` is for a short list a page at a time. Rules: [references/ui.md](references/ui.md) "Scroll views and panels".
 - React to activation in `onActivate(ctx, via)` or with `ControlActivated` (`{ id, via }`). In tests, `activateControl(game, id)` and `listControls(game)` (ids, labels, focus, logical bounds).
 - Don't: Pixi `eventMode`/`on("pointertap")`, DOM buttons over the canvas, your own focus index or hit tests, `aria-*` on the canvas. Full rules: [references/ui.md](references/ui.md).
 
