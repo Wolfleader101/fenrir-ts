@@ -4,6 +4,10 @@ Fenrir TS is at 0.x: breaking changes are allowed, and each one is listed here w
 
 ## Unreleased
 
+## 0.3.3
+
+`fenrir-ts/ui` gains scroll views and panels: `scrollView` makes a list the game drew scroll inside a window by drag, wheel and keys, and `panel` makes a node drawn over it take the pointer. No breaking change; a pointer press is now hit-tested where it went down.
+
 ### Added: scroll views and panels in `fenrir-ts/ui` (#118)
 
 - `scrollView(content, { id, label, window, contentHeight?, start?, onScroll? })` makes a container of rows the game drew scroll up and down inside a window. The kit clips the content with a mask, moves it, and handles a drag with momentum that stops at each end, the wheel, Page Up, Page Down, Home, End and the arrows, and scrolls a control that takes focus into the window. A control inside still activates on a tap; a press that moves past `ui({ dragThreshold })` (default 8 units) scrolls and activates nothing, and nothing inside a view activates on the press. Controls outside the window are not hit.
