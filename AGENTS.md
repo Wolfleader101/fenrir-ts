@@ -185,6 +185,8 @@ New work goes into the 2D path: `src/core/Renderer2D/`, `src/core/Input/`, `src/
 - A change to public API updates its reference in `skills/fenrir/references/` (and its TSDoc, and `skills/fenrir/SKILL.md` if the guide states the rule) in the same change, then `pnpm docs:agent`.
 - Breaking changes are allowed at 0.x, but call each one out in the PR description.
 - No engine behaviour changes in a docs-only PR.
+- A PR that changes behaviour in `src/` gets a fresh review before it is marked ready, because the maintainer merges alone. A fresh agent that did not write the change reviews the whole diff against `origin/main` and the issue; the `code-review` skill does this where it is installed. Fix what it finds, then post its findings and your fixes as one PR comment headed `## Fresh review`.
+- The PR description names what was not checked, and lists the hunks the maintainer should read before merging: anything that changes how input registers, what every game pays in size (a raised budget in `size-budget.json`, with the reason), or a rule under Engine internals. A change to input, pointer or layout behaviour says whether it was tried on a phone or another touch device. Desktop Chromium is not one.
 
 TypeScript conventions are in [`.kilocode/rules/typescript.md`](.kilocode/rules/typescript.md). The code does not follow all of them yet. Match the surrounding code where they disagree, and do not reformat code just to comply:
 
