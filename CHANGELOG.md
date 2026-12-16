@@ -4,6 +4,8 @@ Fenrir TS is at 0.x: breaking changes are allowed, and each one is listed here w
 
 ## Unreleased
 
+- For maintainers: `pnpm release:tag` tags a release. On `main` once the release PR is merged, it checks the clone is clean and at `origin/main`, the version is not tagged yet and `check:release` passes. Then it asks, creates the annotated tag and pushes it. The Release workflow's first job now fails a tag that is not on `main` within seconds, before CI runs. Nothing changes for games.
+
 ## 0.3.3
 
 `fenrir-ts/ui` gains scroll views and panels: `scrollView` makes a list the game drew scroll inside a window by drag, wheel and keys, and `panel` makes a node drawn over it take the pointer. No breaking change; a pointer press is now hit-tested where it went down.

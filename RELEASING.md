@@ -24,13 +24,17 @@ Add its notes under `## Unreleased` in `CHANGELOG.md`, as before. Nothing else.
    - In `CHANGELOG.md`, rename the content of `## Unreleased` into a new `## 0.3.0` section below it, and leave `## Unreleased` empty.
    - `pnpm check:release v0.3.0` passes. Merge the PR once CI is green.
 2. **Dry run (optional).** Actions → Release → Run workflow, on `main`. It runs CI, packs, runs `npm stage publish --dry-run` (as a throwaway prerelease when the version is already on npm), and shows the release notes a tag would get in the run summary. It cannot stage or publish.
-3. **Tag `main`.** Only the owner pushes tags:
+3. **Tag `main`.** Only the owner pushes tags, once the release PR is merged:
    ```sh
    git switch main && git pull --ff-only
+   pnpm release:tag
+   ```
+   `pnpm release:tag` (`scripts/release-tag.mjs`) fetches, then refuses unless you are on `main` with no uncommitted changes, `HEAD` is `origin/main`, the tag `v<version>` for `package.json`'s version on `origin/main` is on neither your clone nor origin, and `pnpm check:release v<version>` passes. Each refusal says what to do instead; the usual one, that the tag is already on origin, means the release PR is not merged yet, so `main` still names the last version. It then shows the commit and version, asks `y/N` (`--yes` skips the question), creates the annotated tag and pushes it. By hand, if the script cannot run:
+   ```sh
    git tag -a v0.3.0 -m "fenrir-ts 0.3.0"
    git push origin v0.3.0
    ```
-4. **The Release workflow stages it.** On the tag it runs every CI step, checks the tag names `package.json`'s version, the tagged commit is on `main` and `CHANGELOG.md` has the notes, builds, runs `check:package` and runs `npm stage publish`, authenticated by npm trusted publishing. Approve the `npm` environment first if it has a required reviewer.
+4. **The Release workflow stages it.** Its first job fails within seconds if the tagged commit is not on `main`, before CI runs. On the tag it runs every CI step, checks the tag names `package.json`'s version, the tagged commit is on `main` and `CHANGELOG.md` has the notes, builds, runs `check:package` and runs `npm stage publish`, authenticated by npm trusted publishing. Approve the `npm` environment first if it has a required reviewer.
 5. **Approve it on npm, with 2FA.** npmjs.com → fenrir-ts → **Staged Packages** → Approve. Or from a terminal (npm 11.15.0 or later):
    ```sh
    npm stage list fenrir-ts          # shows the stage id
