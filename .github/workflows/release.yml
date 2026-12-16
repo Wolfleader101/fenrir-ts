@@ -34,8 +34,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Fails a tag on the wrong commit in seconds, before CI spends minutes on it.
+  # The stage job checks it again before it stages.
+  on-main:
+    name: The tag's commit is on main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        if: github.event_name == 'push'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: .github
+      - name: The tag's commit is on main
+        if: github.event_name == 'push'
+        run: |
+          git fetch --no-tags --filter=blob:none origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+            echo "::error::$GITHUB_REF_NAME points at $GITHUB_SHA, which is not on main. Delete the tag (git push origin :refs/tags/$GITHUB_REF_NAME, then git tag -d $GITHUB_REF_NAME), merge the release PR, and tag with pnpm release:tag."
+            exit 1
+          }
+
   ci:
     name: CI
+    needs: on-main
     uses: ./.github/workflows/ci.yml
 
   dry-run:

@@ -59,6 +59,7 @@
     "check:install": "node scripts/check-install.mjs",
     "check:template": "node scripts/check-template.mjs",
     "check:release": "node scripts/check-release.mjs",
+    "release:tag": "node scripts/release-tag.mjs",
     "api:reference": "node scripts/api-reference.mjs",
     "docs:agent": "node scripts/api-reference.mjs",
     "preview": "vite preview",
